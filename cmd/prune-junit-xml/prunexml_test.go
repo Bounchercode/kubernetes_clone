@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"k8s.io/kubernetes/third_party/forked/gotestsum/junitxml"
 )
 
 func TestPruneXML(t *testing.T) {
@@ -187,6 +188,74 @@ func TestPruneTESTS(t *testing.T) {
 	_ = streamXML(writer, suites)
 	_ = writer.Flush()
 	assert.Equal(t, outputXML, output.String(), "tests in xml was not pruned correctly")
+}
+
+func TestPruneTESTSSuiteNames(t *testing.T) {
+	tests := []struct {
+		name          string
+		suiteName     string
+		wantSuiteName string
+		wantTestName  string
+	}{
+		{
+			name:          "package path",
+			suiteName:     "k8s.io/kubernetes/pkg/example",
+			wantSuiteName: "k8s.io/kubernetes/pkg",
+			wantTestName:  "example",
+		},
+		{
+			name:          "package path with trailing slash",
+			suiteName:     "k8s.io/kubernetes/pkg/example/",
+			wantSuiteName: "k8s.io/kubernetes/pkg",
+			wantTestName:  "example",
+		},
+		{
+			name:          "simple name",
+			suiteName:     "example",
+			wantSuiteName: "example",
+			wantTestName:  "example",
+		},
+		{
+			name:          "command line package",
+			suiteName:     "command-line-arguments",
+			wantSuiteName: "command-line-arguments",
+			wantTestName:  "command-line-arguments",
+		},
+		{
+			name: "empty name",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			failure := &junitxml.JUnitFailure{Message: "Failed", Contents: "failure details"}
+			suites := &junitxml.JUnitTestSuites{
+				Suites: []junitxml.JUnitTestSuite{{
+					Name: tt.suiteName,
+					Time: "1.5",
+					TestCases: []junitxml.JUnitTestCase{
+						{Name: "TestPass"},
+						{Name: "TestFail", Failure: failure, SystemOut: "stdout", SystemErr: "stderr"},
+					},
+				}},
+			}
+
+			pruneTESTS(suites, nil)
+
+			if !assert.Len(t, suites.Suites, 1) {
+				return
+			}
+			assert.Equal(t, tt.wantSuiteName, suites.Suites[0].Name)
+			assert.Equal(t, []junitxml.JUnitTestCase{{
+				Classname: tt.wantSuiteName,
+				Name:      tt.wantTestName,
+				Time:      "1.5",
+				Failure:   failure,
+				SystemOut: "stdout",
+				SystemErr: "stderr",
+			}}, suites.Suites[0].TestCases)
+		})
+	}
 }
 
 func TestAddOwner(t *testing.T) {

@@ -31,6 +31,9 @@ func TestGetEnvAsStringOrFallback(t *testing.T) {
 	key := "FLOCKER_SET_VAR"
 	t.Setenv(key, expected)
 	assert.Equal(expected, GetEnvAsStringOrFallback(key, "~"+expected))
+	// An explicitly empty value overrides the fallback in this alternative.
+	t.Setenv(key, "")
+	assert.Empty(GetEnvAsStringOrFallback(key, "fallback"))
 
 	key = "FLOCKER_UNSET_VAR"
 	assert.Equal(expected, GetEnvAsStringOrFallback(key, expected))
