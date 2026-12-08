@@ -17,41 +17,35 @@ limitations under the License.
 package env
 
 import (
-	"os"
-	"strconv"
+	"time"
 )
+
+var processEnv = NewReader(nil)
 
 // GetEnvAsStringOrFallback returns the env variable for the given key
 // and falls back to the given defaultValue if not set
 func GetEnvAsStringOrFallback(key, defaultValue string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return defaultValue
+	return processEnv.String(key, defaultValue)
 }
 
 // GetEnvAsIntOrFallback returns the env variable (parsed as integer) for
 // the given key and falls back to the given defaultValue if not set
 func GetEnvAsIntOrFallback(key string, defaultValue int) (int, error) {
-	if v := os.Getenv(key); v != "" {
-		value, err := strconv.Atoi(v)
-		if err != nil {
-			return defaultValue, err
-		}
-		return value, nil
-	}
-	return defaultValue, nil
+	return processEnv.Int(key, defaultValue)
 }
 
 // GetEnvAsFloat64OrFallback returns the env variable (parsed as float64) for
 // the given key and falls back to the given defaultValue if not set
 func GetEnvAsFloat64OrFallback(key string, defaultValue float64) (float64, error) {
-	if v := os.Getenv(key); v != "" {
-		value, err := strconv.ParseFloat(v, 64)
-		if err != nil {
-			return defaultValue, err
-		}
-		return value, nil
-	}
-	return defaultValue, nil
+	return processEnv.Float64(key, defaultValue)
+}
+
+// GetEnvAsBoolOrFallback returns a parsed boolean or the default when unset or empty.
+func GetEnvAsBoolOrFallback(key string, defaultValue bool) (bool, error) {
+	return processEnv.Bool(key, defaultValue)
+}
+
+// GetEnvAsDurationOrFallback returns a parsed duration or the default when unset or empty.
+func GetEnvAsDurationOrFallback(key string, defaultValue time.Duration) (time.Duration, error) {
+	return processEnv.Duration(key, defaultValue)
 }
