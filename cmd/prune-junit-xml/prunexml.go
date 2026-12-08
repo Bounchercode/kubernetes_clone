@@ -148,8 +148,12 @@ func pruneTESTS(suites *junitxml.JUnitTestSuites, pkgs *packageOwners) {
 
 		regex := regexp.MustCompile(`^(.*?)/([^/]+)/?$`)
 		match := regex.FindStringSubmatch(name)
-		baseName := match[1]
-		leafName := match[2]
+		// Suites without a package path use their full name at both levels.
+		baseName, leafName := name, name
+		if match != nil {
+			baseName = match[1]
+			leafName = match[2]
+		}
 
 		// testgrid uses suite.Name.
 		// Spyglass/Prow use testcase.Classname.
