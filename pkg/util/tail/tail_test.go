@@ -18,6 +18,7 @@ package tail
 
 import (
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -87,4 +88,49 @@ func TestReadAtMost(t *testing.T) {
 			t.Fatalf("Unexpected most max bytes, want: %s, got: %s", test.expected, readAtMostBytes)
 		}
 	}
+}
+
+func TestReadAtMostGrowingFile(t *testing.T) {
+	file, err := os.Create(filepath.Join(t.TempDir(), "termination-log"))
+	if err != nil {
+		t.Fatalf("create termination log: %v", err)
+	}
+	defer file.Close()
+	if _, err := file.WriteString(strings.Repeat("a", 2*blockSize)); err != nil {
+		t.Fatalf("write initial termination log: %v", err)
+	}
+
+	// Append after seeking to reproduce growth during a read without relying on timing.
+	growingFile := &appendOnSeekFile{File: file, data: []byte(strings.Repeat("b", 2*blockSize))}
+	data, longerThanMax, err := readAtMost(growingFile, blockSize)
+	if err != nil {
+		t.Fatalf("read growing termination log: %v", err)
+	}
+	if len(data) != blockSize {
+		t.Fatalf("expected %d bytes, got %d", blockSize, len(data))
+	}
+	if string(data) != strings.Repeat("a", blockSize) {
+		t.Fatalf("expected the original file tail, got %q", data)
+	}
+	if !longerThanMax {
+		t.Fatal("expected the file to be reported as longer than the limit")
+	}
+}
+
+type appendOnSeekFile struct {
+	*os.File
+	data []byte
+}
+
+func (f *appendOnSeekFile) Seek(offset int64, whence int) (int64, error) {
+	position, err := f.File.Seek(offset, whence)
+	if err != nil {
+		return position, err
+	}
+	info, err := f.File.Stat()
+	if err != nil {
+		return position, err
+	}
+	_, err = f.File.WriteAt(f.data, info.Size())
+	return position, err
 }
