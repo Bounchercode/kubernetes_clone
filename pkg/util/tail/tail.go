@@ -46,10 +46,15 @@ func ReadAtMost(path string, max int64) ([]byte, bool, error) {
 	if size < max {
 		max = size
 	}
+	return readAtMost(f, max)
+}
+
+func readAtMost(f io.ReadSeeker, max int64) ([]byte, bool, error) {
 	offset, err := f.Seek(-max, io.SeekEnd)
 	if err != nil {
 		return nil, false, err
 	}
-	data, err := io.ReadAll(f)
+	// The file may grow after seeking, so EOF alone does not bound the read.
+	data, err := io.ReadAll(io.LimitReader(f, max))
 	return data, offset > 0, err
 }
